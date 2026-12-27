@@ -592,7 +592,7 @@ function offset(o, x, y, z) {
     .map(fmt);
 }
 function num(v) {
-  let s = String(v).trim().replace(/[″"]/g, ""),
+  let s = String(v).replace(/[″“”"]/g, "").trim().replace(/\s*\/\s*/g, "/"),
     m = s.match(/^(-)?(?:(\d+)\s+)?(\d+)\/(\d+)$/);
   return m
     ? (m[1] ? -1 : 1) * (+(m[2] || 0) + m[3] / m[4])
@@ -1248,9 +1248,10 @@ function rows() {
     bad,
     bins,
     store: [
-      ["Store stock · L × W × T (in)", "Buy", "Optimization"],
+      ["Type", "L × W × T (in)", "Buy", "Optimization"],
       ...[...bins].map(([s, b]) => [
-        stockLabel(b[0]),
+        b[0].cuts[0].o.s.name.replace(/\s*×\s*/g, "x"),
+        [b[0].cuts[0].o.s.l, b[0].cuts[0].o.s.w, b[0].cuts[0].o.s.t].map(tape).join(" × "),
         b.length,
         b[0].minimum ? "Minimum" : "Best found",
       ]),
@@ -1320,18 +1321,18 @@ function layout(bin) {
     lanes[lane] = label.x + width / 2;
     label.lane = lane;
   }
-  const top = lanes.length * 25 + 18;
+  const top = lanes.length * 25 + 18 + bin.cuts.length * 25;
   const dimensions = bin.cuts.map(({x,y,o},i) => {
-    const a=x*scale,b=(x+o.l)*scale, yy=top+h+24+i*25;
-    return `<g stroke="#64748b" stroke-width="1" fill="none"><path d="M${a} ${top+y*sy+o.w*sy} V${yy+5} M${b} ${top+y*sy+o.w*sy} V${yy+5} M${a} ${yy} H${b} M${a-3} ${yy-3} l6 6 M${b-3} ${yy-3} l6 6"/></g><text x="${(a+b)/2}" y="${yy-4}" text-anchor="middle" font-size="12" fill="#334155" stroke="white" stroke-width="3" paint-order="stroke">${i+1} · ${tape(o.l)}″</text>`;
+    const a=x*scale,b=(x+o.l)*scale, yy=top-12-i*25;
+    return `<g stroke="#64748b" stroke-width="1" fill="none"><path d="M${a} ${top+y*sy} V${yy+5} M${b} ${top+y*sy} V${yy+5} M${a} ${yy} H${b} M${a-3} ${yy-3} l6 6 M${b-3} ${yy-3} l6 6"/></g><text x="${(a+b)/2}" y="${yy-4}" text-anchor="middle" font-size="13" fill="#334155" stroke="white" stroke-width="3" paint-order="stroke">${i+1} · ${tape(o.l)}″</text>`;
   }).join("");
   const leaders = labels.map(({ x, lane, mid }) => {
-    const yy = top - 10 - lane * 25;
+    const yy = top - bin.cuts.length * 25 - 10 - lane * 25;
     return '<path d="M' + x + ' ' + yy + ' L' + mid[0] + ' ' +
       (top + mid[1]) + '" stroke="' + blue + '" stroke-opacity=".6" stroke-width="1.2" fill="none"/>';
   }).join("");
   const tags = labels.map(({ x, lane, label, width }) => {
-    const yy = top - 10 - lane * 25;
+    const yy = top - bin.cuts.length * 25 - 10 - lane * 25;
     return '<rect x="' + (x - width / 2) + '" y="' + (yy - 21) +
       '" width="' + width + '" height="21" rx="4" fill="#eff6ff"/>' +
       '<text x="' + x + '" y="' + (yy - 6) +
@@ -1340,7 +1341,7 @@ function layout(bin) {
   }).join("");
   return '<div class="stockDiagram">' +
     '<svg role="img" aria-label="Stock cutting diagram" viewBox="-2 0 654 ' +
-    (h + top + 32 + bin.cuts.length * 25) + '"><g transform="translate(0 ' + top + ')"><rect width="650" height="' +
+    (h + top + 12) + '"><g transform="translate(0 ' + top + ')"><rect width="650" height="' +
     h + '" fill="#e9eaeb"/>' + blanks + '</g>' + leaders +
     '<g transform="translate(0 ' + top + ')">' + lines.join("") + '</g>' +
     tags + dimensions + '</svg></div>';
@@ -1412,15 +1413,14 @@ function report() {
   popup(
     "Cut list · " + job.name,
     '<div class=row><label>Blade width (in)<input aria-label="Blade width (in)" title="Enter the width of wood removed by the saw blade, e.g. 1/8 or 0.125" style="width:86px;display:inline;margin-left:8px" value="' +
-      job.k +
+      bladeText(job.k) +
       '" onchange="setKerf(this)"></label><button class=border onclick="window.print()">Print</button><button class=primary onclick="csv()">Export CSV</button></div>' +
       (bad.length
         ? '<p style="color:#bb3900">Excluded from purchase count because they exceed stock size — ' +
           bad.map((o) => esc(o.name)).join(", ") +
           "</p>"
         : "") +
-      "<h3>Shopping list</h3>" +
-      table(store) +
+      '<div class="purchaseTable">' + table(store) + '</div>'  +
       "<p>Buy shows how many full boards or sheets you need. Minimum means the fewest possible under the current stock and blade width settings. Best found means a plan using fewer pieces may still exist.</p>" +
       "<p>Blade width is the amount of wood removed by each saw cut. Enter a fraction (1/8) or decimal (0.125) in inches to recalculate the plan.</p><p>Measurements rounded to the nearest 1/16″. Planning uses exact dimensions and includes hidden parts. Allow " +
       tape(job.k) +
@@ -1434,10 +1434,14 @@ function report() {
     true,
   );
 }
+function bladeText(k) {
+  return Math.abs(k*64-Math.round(k*64))<1e-9 ? (Math.round(k*64)%64===0?String(k):fraction64(k)) : String(k);
+}
+function fraction64(k) { let n=Math.round(k*64),d=64; while(n%2===0){n/=2;d/=2;} return n+"/"+d; }
 function setKerf(el) {
   let k = num(el.value);
   if (!(k >= 0 && k <= 1)) {
-    el.value = job.k;
+    el.value = bladeText(job.k);
     return error("Use 0 to 1 inch.");
   }
   change(() => (job.k = k));
@@ -1559,7 +1563,7 @@ $("upload").onchange = async (e) => {
   }
   e.target.value = "";
 };
-const STUDIO_VERSION = "5.2.5";
+const STUDIO_VERSION = "5.2.6";
 function help() {
   popup(
     "Studio controls",
