@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width, initial-scale=1"
+  /><title>Grain | Woodworking Studio</title
+  ><link rel="stylesheet" href="style.css" />
+  <header>
+    <strong
+      ><svg width="34" height="34" viewBox="0 0 36 36" fill="#ee681d">
+        <path
+          d="M1 10 18 1l17 9-17 9zM1 14l15 8v5L1 19zm34 0-15 8v5l15-8zM1 22l15 8v5L1 27zm34 0-15 8v5l15-8z"
+        /></svg
+      >Grain</strong
+    ><i></i
+    ><button onclick="files()">
+      <span id="title"></span><b data-lucide="chevron-down"></b></button
+    ><small id="saved"></small><em></em
+    ><button id="undo" title="Undo" onclick="historyStep()">
+      <b data-lucide="undo-2"></b></button
+    ><button id="redo" title="Redo" onclick="historyStep(true)">
+      <b data-lucide="redo-2"></b></button
+    ><i></i
+    ><button
+      class="border"
+      onclick="downloadProject()"
+      title="Save project file"
+    >
+      <b data-lucide="download"></b><span>Save project</span></button
+    ><button class="primary" onclick="report()">
+      <b data-lucide="clipboard-list"></b>Cut list
+    </button>
+  </header>
+  <main>
+    <aside id="left">
+      <section>
+        <h2>
+          <b data-lucide="layers"></b>Materials<em></em
+          ><button class="mobile" onclick="panel()">×</button>
+        </h2>
+        <div class="search">
+          <b data-lucide="search"></b
+          ><input
+            id="query"
+            placeholder="Search materials"
+            oninput="catalog()"
+          />
+        </div>
+        <nav>
+          <button onclick="category=0;catalog()">Lumber</button
+          ><button onclick="category=1;catalog()">Sheets</button>
+        </nav>
+      </section>
+      <div id="stock"></div>
+      <section class="bottom">
+        <button class="border" onclick="add(-1)">
+          <b data-lucide="plus"></b>Custom material
+        </button>
+      </section>
+    </aside>
+    <article id="stage">
+      <button
+        class="sideTab"
+        id="leftTab"
+        title="Hide materials"
+        aria-label="Hide materials"
+        aria-expanded="true"
+        aria-controls="left"
+        onclick="slide('left')"
+      >
+        <b data-lucide="chevron-left"></b>
+      </button>
+      <button
+        class="sideTab"
+        id="rightTab"
+        title="Hide properties"
+        aria-label="Hide properties"
+        aria-expanded="true"
+        aria-controls="right"
+        onclick="slide('right')"
+      >
+        <b data-lucide="chevron-right"></b>
+      </button>
+      <div class="bar" id="tools"></div>
+      <div class="bar" id="views">
+        <b data-lucide="box"></b
+        ><select aria-label="Camera view" id="view" onchange="fit(this.value)">
+          <option>Perspective</option>
+          <option>Front</option>
+          <option>Top</option>
+          <option>Right</option>
+          <option>Back</option>
+          <option>Left</option>
+        </select>
+      </div>
+      <div class="bar" id="zoom">
+        <button onclick="zoomBy(1.2)" title="Zoom out">
+          <b data-lucide="minus"></b></button
+        ><span id="pct"></span
+        ><button onclick="zoomBy(.833333)" title="Zoom in">
+          <b data-lucide="plus"></b></button
+        ><i></i
+        ><button title="Fit project (F)" onclick="fit()">
+          <b data-lucide="maximize"></b>
+        </button>
+      </div>
+      <div id="lengthTool" hidden>
+        <button
+          id="endMinus"
+          title="Scale left end"
+          aria-label="Scale left end"
+          onpointerdown="startLength(event,-1)"
+        >
+          <b data-lucide="grip-vertical"></b></button
+        ><button
+          id="endPlus"
+          title="Scale right end"
+          aria-label="Scale right end"
+          onpointerdown="startLength(event,1)"
+        >
+          <b data-lucide="grip-vertical"></b></button
+        ><span id="measure"></span>
+      </div>
+      <canvas id="axis" width="164" height="164"></canvas>
+      <div id="marquee" hidden></div>
+      <div id="cutbox" hidden></div>
+      <div id="toast" hidden></div>
+    </article>
+    <aside id="right">
+      <div id="props"></div>
+      <h2 class="scene">
+        <b data-lucide="boxes"></b>Scene <small id="count"></small>
+      </h2>
+      <div id="tree"></div>
+    </aside>
+  </main>
+  <footer>
+    <button class="mobile" onclick="panel('left')">Materials</button
+    ><button class="mobile" onclick="panel('right')">Properties</button
+    ><span id="info"></span><em></em
+    ><button
+      onclick="grid.visible=!grid.visible;render();this.classList.toggle('off')"
+      title="Toggle grid"
+    >
+      <b data-lucide="grid-3x3"></b></button
+    ><b data-lucide="magnet"></b
+    ><select
+      id="snap"
+      aria-label="Movement snap"
+      onchange="snapping();this.blur()"
+    >
+      <option value="0">Snap off</option>
+      <option value=".0625">1/16″</option>
+      <option value=".125" selected>1/8″</option>
+      <option value=".25">1/4″</option>
+      <option value=".5">1/2″</option>
+      <option value="1">1″</option></select
+    ><i></i
+    ><label id="cutLabel" title="Cut snap interval"
+      >Cut snap<select
+        id="cutSnap"
+        aria-label="Cut snap"
+        onchange="this.blur()"
+      >
+        <option value="0">Off</option>
+        <option value=".0625">1/16″</option>
+        <option value=".125">1/8″</option>
+        <option value=".25">1/4″</option>
+        <option value=".5">1/2″</option>
+        <option value="1" selected>1″</option>
+        <option value="2">2″</option>
+        <option value="6">6″</option>
+      </select></label
+    >
+    <button title="Help" onclick="help()">
+      <b data-lucide="circle-help"></b>
+    </button>
+  </footer>
+  <dialog id="modal"></dialog>
+  <input hidden type="file" accept=".json" id="upload" />
+  <script src="icons.js"></script>
+  <script src="three.js"></script>
+  <script src="orbit.js"></script>
+  <script src="controls.js"></script>
+  <script src="placement.js"></script>
+  <script src="interactions.js"></script>
+  <script src="joints.js"></script>
+  <script src="cuts.js"></script>
+  <script src="mechanics.js"></script>
+  <script src="app.js"></script>
+</html>
