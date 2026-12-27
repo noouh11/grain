@@ -1183,7 +1183,7 @@ function miterText(angle) {
 }
 const notes = (o) =>
   [
-    o.a || o.b ? "L " + miterText(o.a) + "° / R " + miterText(o.b) + "°" : "",
+    o.a || o.b ? [ ["Left",o.a], ["Right",o.b] ].filter(([,v])=>v).map(([side,v])=>side+" angle: "+miterText(Math.abs(v))+"° ("+(v>0?"top":"bottom")+" edge shorter)").join(" / ") : "",
     o.n ? "Notch " + tape(o.n) + " × " + tape(o.d) : "",
     o.t < o.s.t ? "Plane to " + tape(o.t) + "″" : "",
     !fits(o) ? "Oversize" : "",
@@ -1287,7 +1287,7 @@ function layout(bin) {
       lines.push('<line x1="' + first[0] + '" y1="' + first[1] +
         '" x2="' + last[0] + '" y2="' + last[1] +
         '" stroke="' + blue + '" stroke-width="2.5" stroke-linecap="round"/>');
-      const label = (i + 1) + " " + side + " " + miterText(angle).replace("-", "−") + "°";
+      const label = "Cut " + (i + 1) + " · " + (side === "L" ? "Left" : "Right") + " " + miterText(Math.abs(angle)) + "°";
       labels.push({ label, mid });
     }
     const center = points.reduce((sum, p) => sum + p[0], 0) / 4;
@@ -1304,7 +1304,7 @@ function layout(bin) {
       (usableWidth > 22 && height > 15
         ? '<text x="' + center + '" y="' + (cy + 4) +
           '" text-anchor="middle" font-size="13" fill="#352415">' + (i + 1) +
-          (usableWidth > 118 ? " · " + tape(o.l) + "″" : "") + '</text>'
+          "" + '</text>'
         : "") + '</g>';
   }).join("");
   // Place labels in non-overlapping rows above the stock. The guide lines
@@ -1320,7 +1320,11 @@ function layout(bin) {
     lanes[lane] = label.x + width / 2;
     label.lane = lane;
   }
-  const top = lanes.length ? lanes.length * 25 + 10 : 2;
+  const top = lanes.length * 25 + 18;
+  const dimensions = bin.cuts.map(({x,y,o},i) => {
+    const a=x*scale,b=(x+o.l)*scale, yy=top+h+24+i*25;
+    return `<g stroke="#64748b" stroke-width="1" fill="none"><path d="M${a} ${top+y*sy+o.w*sy} V${yy+5} M${b} ${top+y*sy+o.w*sy} V${yy+5} M${a} ${yy} H${b} M${a-3} ${yy-3} l6 6 M${b-3} ${yy-3} l6 6"/></g><text x="${(a+b)/2}" y="${yy-4}" text-anchor="middle" font-size="12" fill="#334155" stroke="white" stroke-width="3" paint-order="stroke">${i+1} · ${tape(o.l)}″</text>`;
+  }).join("");
   const leaders = labels.map(({ x, lane, mid }) => {
     const yy = top - 10 - lane * 25;
     return '<path d="M' + x + ' ' + yy + ' L' + mid[0] + ' ' +
@@ -1336,10 +1340,10 @@ function layout(bin) {
   }).join("");
   return '<div class="stockDiagram">' +
     '<svg role="img" aria-label="Stock cutting diagram" viewBox="-2 0 654 ' +
-    (h + top + 2) + '"><g transform="translate(0 ' + top + ')"><rect width="650" height="' +
+    (h + top + 32 + bin.cuts.length * 25) + '"><g transform="translate(0 ' + top + ')"><rect width="650" height="' +
     h + '" fill="#e9eaeb"/>' + blanks + '</g>' + leaders +
     '<g transform="translate(0 ' + top + ')">' + lines.join("") + '</g>' +
-    tags + '</svg></div>';
+    tags + dimensions + '</svg></div>';
 }
 function cutSequence(ops, o) {
   if (!o.a && !o.b) return ops;
@@ -1363,7 +1367,7 @@ function boardCards(bins) {
     (all.length === 1 ? " stock piece · " : " stock pieces · ") +
     fmt(+((100 * area) / total).toFixed(1)) +
     "% used</span></div>" +
-    "<p>Follow the rows in order. Each measurement starts at the edge of the remaining rectangle. Offsets are from the original top-left corner. Gray shows unused stock and saw cuts. Blue end lines mark miters within each rectangular blank. Stock usage still counts the full blank, including angled trim. Labels identify the part number, left or right end, and signed angle. Diagram widths may be exaggerated for readability.</p>" +
+    "<p>Follow the numbered cuts. Dimension lines show the full length before angled trimming. Blue lines show the angle and which end to cut; the shorter edge is stated below. Gray shows unused wood. Diagram widths may be exaggerated for readability.</p>" +
     [...bins]
       .map(([stock, boards]) =>
         boards
@@ -1386,15 +1390,10 @@ function boardCards(bins) {
               boards.length +
               "</div>" +
               layout(b) +
-              table([
-                ["Part", "Cut in order", "Blank (in)", "Offset (L, W)"],
-                ...b.cuts.map(({ x, y, o, ops }, n) => [
-                  n + 1 + ". " + o.name,
-                  cutSequence(ops, o) + (notes(o) === "—" ? "" : " · " + notes(o)),
-                  tape(o.l) + " × " + tape(o.w),
-                  tape(x) + ", " + tape(y),
-                ]),
-              ], 1) +
+              '<div class="simpleCuts">' + b.cuts.map(({x,y,o,ops},n) => {
+                const angle = (side,v) => v ? ' · <strong style="color:#1d4ed8">' + side + ' angle: ' + miterText(Math.abs(v)) + '°</strong> (' + (v>0?'top':'bottom') + ' edge shorter)' : '';
+                return '<div><strong>Cut ' + (n+1) + '</strong> – Length: ' + tape(o.l) + '″ · Width: ' + tape(o.w) + '″' + angle('Left',o.a) + angle('Right',o.b) + (!o.a&&!o.b?' · Square ends':'') + '<small>' + esc(o.name) + (s.sheet || o.w<s.w ? ' · Start: ' + tape(x) + '″ along, ' + tape(y) + '″ across · ' + esc(ops) : '') + (o.n?' · Notch '+tape(o.n)+' × '+tape(o.d)+'″':'') + (o.t<s.t?' · Plane to '+tape(o.t)+'″':'') + '</small></div>';
+              }).join('') + '</div>' +
               "<p>" +
               (free.length
                 ? "Offcuts (in) · " +
@@ -1431,7 +1430,7 @@ function report() {
       job.parts.length +
       "</h3>" +
       table(cuts, 3) +
-      "<p>The top of each blank represents −Z, shortened by positive angles. Negative angles shorten the bottom (+Z). Notches are centered on +Z.</p>",
+      "<p>Orient the board as shown in the diagram. The top and bottom refer to the drawing, not the installed orientation.</p>",
     true,
   );
 }
@@ -1560,7 +1559,7 @@ $("upload").onchange = async (e) => {
   }
   e.target.value = "";
 };
-const STUDIO_VERSION = "5.2.4";
+const STUDIO_VERSION = "5.2.5";
 function help() {
   popup(
     "Studio controls",

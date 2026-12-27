@@ -1094,3 +1094,6 @@ summary {
     overflow: visible;
   }
 }
+
+.simpleCuts > div {padding:12px 4px;border-bottom:1px solid var(--line);line-height:1.6;}
+.simpleCuts small {display:block;color:#64748b;}
