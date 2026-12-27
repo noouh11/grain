@@ -1,6 +1,6 @@
 # Grain — browser woodworking studio
 
-Go here to see the site: [https://github.com/noouh11/grain](https://github.com/noouh11/grain)
+Go here to see the site: [[https://noouh11.github.io//grain](https://noouh11.github.io/grain/)]
 
 ## Start a build
 
