@@ -63,7 +63,7 @@ function cut(kind = "l") {
         (kind === "l" ? "left" : "back") +
         ' (in)<input id=amount value="' +
         fmt((o[kind] - job.k) / 2) +
-        '"></label><label>Kerf (in)<input id=kerf value="' +
+        '"></label><label>Blade width (in)<input id=kerf value="' +
         job.k +
         '"></label></div><div class=row>' +
         ["¼", "½", "¾"]
@@ -198,7 +198,7 @@ function previewCut() {
           rest +
           "″ · " +
           (cutting.fixed ? "Click to reposition" : "Click board to place cut")
-        : "Leave wood on both sides. Kerf must be 0–1″.";
+        : "Leave wood on both sides. Blade width must be 0–1″.";
     let pos = ok ? value - o[k] / 2 : 0;
     a = k === "l" ? [pos, -z] : [-x, pos];
     b = k === "l" ? [pos, z] : [x, pos];

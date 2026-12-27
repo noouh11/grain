@@ -855,13 +855,15 @@ function popup(title, html, wide = false, badge = "") {
   modal.className = wide ? "big" : "";
   modal.innerHTML =
     "<h2>" +
-    esc(title) +
+    (wide ? '<span class="modalTitle">' + esc(title) + '</span>' : esc(title)) +
     (badge ? '<span style="font-size:12px;font-weight:500;color:#565b60;background:#f2f3f4;padding:3px 8px;border-radius:6px">' + esc(badge) + '</span>' : "") +
     "<em></em>" +
     btn("Close", "x", "modal.close()") +
     "</h2>" +
+    (wide ? '<div class="modalBody">' : "") +
     html +
-    '<p id=err style="color:#ba4210"></p>';
+    '<p id=err style="color:#ba4210"></p>' +
+    (wide ? "</div>" : "");
   if (!modal.open) modal.showModal();
   icons();
 }
@@ -1175,16 +1177,28 @@ function plan(j) {
   }
   return { bins, bad };
 }
+function miterText(angle) {
+  const value = +angle.toFixed(2);
+  return value === 0 && angle !== 0 ? (angle < 0 ? "-" : "+") + "<0.01" : String(value);
+}
 const notes = (o) =>
   [
-    o.a || o.b ? "L " + +o.a.toFixed(2) + "° / R " + +o.b.toFixed(2) + "°" : "",
+    o.a || o.b ? "L " + miterText(o.a) + "° / R " + miterText(o.b) + "°" : "",
     o.n ? "Notch " + tape(o.n) + " × " + tape(o.d) : "",
     o.t < o.s.t ? "Plane to " + tape(o.t) + "″" : "",
     !fits(o) ? "Oversize" : "",
   ]
     .filter(Boolean)
     .join(", ") || "—";
-function table(rows) {
+// Only cut-detail cells receive formatted angle text. Escape all user text first.
+function angleCell(value) {
+  return esc(value).replace(/\b([LR] )(-?\d+(?:\.\d+)?|[+-]&lt;0\.01)°/g, (whole, side, angle) =>
+    Number(angle) !== 0
+      ? '<span style="color:#1d4ed8;font-weight:650;white-space:nowrap">' + whole + '</span>'
+      : whole,
+  );
+}
+function table(rows, angleColumn = -1) {
   return (
     "<table>" +
     rows
@@ -1192,8 +1206,10 @@ function table(rows) {
         (r, i) =>
           "<tr>" +
           r
-            .map((x) =>
-              i ? "<td>" + esc(x) + "</td>" : "<th>" + esc(x) + "</th>",
+            .map((x, column) =>
+              i
+                ? "<td>" + (column === angleColumn ? angleCell(x) : esc(x)) + "</td>"
+                : "<th>" + esc(x) + "</th>",
             )
             .join("") +
           "</tr>",
@@ -1232,7 +1248,7 @@ function rows() {
     bad,
     bins,
     store: [
-      ["Store stock · L × W × T (in)", "Buy", "Stock count"],
+      ["Store stock · L × W × T (in)", "Buy", "Optimization"],
       ...[...bins].map(([s, b]) => [
         stockLabel(b[0]),
         b.length,
@@ -1246,48 +1262,88 @@ function rows() {
   };
 }
 function layout(bin) {
-  let { l, w } = bin.cuts[0].o.s,
+  const { l, w } = bin.cuts[0].o.s,
     scale = 650 / l,
     h = Math.max(36, scale * w),
-    sy = h / w;
-  return (
-    '<svg style="width:100%;display:block;margin-bottom:12px" viewBox="0 0 650 ' +
-    h +
-    '"><rect width="650" height="' +
-    h +
-    '" fill="#e9eaeb"/>' +
-    bin.cuts
-      .map(({ x, y, o }, i) => {
-        let width = o.l * scale,
-          height = o.w * sy;
-        return (
-          '<g transform="translate(' +
-          x * scale +
-          " " +
-          y * sy +
-          ')"><rect width="' +
-          width +
-          '" height="' +
-          height +
-          '" fill="#f5c18c" stroke="#a85e28"/><title>' +
-          esc(o.name) +
-          "</title>" +
-          (width > 22 && height > 15
-            ? '<text x="' +
-              width / 2 +
-              '" y="' +
-              (height / 2 + 4) +
-              '" text-anchor="middle" font-size="13">' +
-              (i + 1) +
-              (width > 118 ? " · " + tape(o.l) + "″" : "") +
-              "</text>"
-            : "") +
-          "</g>"
-        );
-      })
-      .join("") +
-    "</svg>"
-  );
+    sy = h / w,
+    blue = "#1d4ed8",
+    labels = [],
+    lines = [];
+  // Draw the original stock blanks at their planned offsets. Use the same
+  // signed end geometry as the 3D editor, with -Z at the top of the diagram.
+  const blanks = bin.cuts.map(({ x, y, o }, i) => {
+    const width = o.l * scale, height = o.w * sy;
+    const points = outline(o).map(([px, pz]) => [
+      (x + px + o.l / 2) * scale,
+      (y + pz + o.w / 2) * sy,
+    ]);
+    const angled = !!(o.a || o.b);
+    for (const [side, angle, first, last] of [
+      ["L", o.a, points[0], points[3]],
+      ["R", o.b, points[1], points[2]],
+    ]) {
+      if (!angle) continue;
+      const mid = [(first[0] + last[0]) / 2, (first[1] + last[1]) / 2];
+      lines.push('<line x1="' + first[0] + '" y1="' + first[1] +
+        '" x2="' + last[0] + '" y2="' + last[1] +
+        '" stroke="' + blue + '" stroke-width="2.5" stroke-linecap="round"/>');
+      const label = (i + 1) + " " + side + " " + miterText(angle).replace("-", "−") + "°";
+      labels.push({ label, mid });
+    }
+    const center = points.reduce((sum, p) => sum + p[0], 0) / 4;
+    const cy = y * sy + height / 2;
+    const leftMid = (points[0][0] + points[3][0]) / 2;
+    const rightMid = (points[1][0] + points[2][0]) / 2;
+    const usableWidth = rightMid - leftMid;
+    return '<g><title>' + esc(o.name) + '</title>' +
+      (angled ? '<rect x="' + x * scale + '" y="' + y * sy +
+        '" width="' + width + '" height="' + height +
+        '" fill="#e9eaeb" stroke="#b4b8bc" stroke-dasharray="3 3"/>' : "") +
+      '<polygon points="' + points.map(p => p.join(",")).join(" ") +
+        '" fill="#f5c18c" stroke="#a85e28"/>' +
+      (usableWidth > 22 && height > 15
+        ? '<text x="' + center + '" y="' + (cy + 4) +
+          '" text-anchor="middle" font-size="13" fill="#352415">' + (i + 1) +
+          (usableWidth > 118 ? " · " + tape(o.l) + "″" : "") + '</text>'
+        : "") + '</g>';
+  }).join("");
+  // Place labels in non-overlapping rows above the stock. The guide lines
+  // point to their exact cut, even on narrow blanks or adjacent miters.
+  const lanes = [];
+  for (const label of labels.sort((a, b) => a.mid[0] - b.mid[0])) {
+    const width = Math.max(88, label.label.length * 8 + 14);
+    label.x = Math.max(width / 2 + 2, Math.min(650 - width / 2 - 2, label.mid[0]));
+    label.width = width;
+    const left = label.x - width / 2;
+    let lane = lanes.findIndex(end => end + 6 <= left);
+    if (lane < 0) lane = lanes.length;
+    lanes[lane] = label.x + width / 2;
+    label.lane = lane;
+  }
+  const top = lanes.length ? lanes.length * 25 + 10 : 2;
+  const leaders = labels.map(({ x, lane, mid }) => {
+    const yy = top - 10 - lane * 25;
+    return '<path d="M' + x + ' ' + yy + ' L' + mid[0] + ' ' +
+      (top + mid[1]) + '" stroke="' + blue + '" stroke-opacity=".6" stroke-width="1.2" fill="none"/>';
+  }).join("");
+  const tags = labels.map(({ x, lane, label, width }) => {
+    const yy = top - 10 - lane * 25;
+    return '<rect x="' + (x - width / 2) + '" y="' + (yy - 21) +
+      '" width="' + width + '" height="21" rx="4" fill="#eff6ff"/>' +
+      '<text x="' + x + '" y="' + (yy - 6) +
+      '" font-size="14" font-weight="600" text-anchor="middle" fill="' + blue +
+      '">' + esc(label) + '</text>';
+  }).join("");
+  return '<div class="stockDiagram">' +
+    '<svg role="img" aria-label="Stock cutting diagram" viewBox="-2 0 654 ' +
+    (h + top + 2) + '"><g transform="translate(0 ' + top + ')"><rect width="650" height="' +
+    h + '" fill="#e9eaeb"/>' + blanks + '</g>' + leaders +
+    '<g transform="translate(0 ' + top + ')">' + lines.join("") + '</g>' +
+    tags + '</svg></div>';
+}
+function cutSequence(ops, o) {
+  if (!o.a && !o.b) return ops;
+  return ops === "Use as is" ? "Miter ends" : ops + " → Miter ends";
 }
 function boardCards(bins) {
   let all = [...bins.values()].flat(),
@@ -1307,7 +1363,7 @@ function boardCards(bins) {
     (all.length === 1 ? " stock piece · " : " stock pieces · ") +
     fmt(+((100 * area) / total).toFixed(1)) +
     "% used</span></div>" +
-    "<p>Follow the rows in order. Each measurement starts at the edge of the remaining rectangle. Offsets are from the original top-left corner. Gray shows unused stock and saw cuts.</p>" +
+    "<p>Follow the rows in order. Each measurement starts at the edge of the remaining rectangle. Offsets are from the original top-left corner. Gray shows unused stock and saw cuts. Blue end lines mark miters within each rectangular blank. Stock usage still counts the full blank, including angled trim. Labels identify the part number, left or right end, and signed angle. Diagram widths may be exaggerated for readability.</p>" +
     [...bins]
       .map(([stock, boards]) =>
         boards
@@ -1334,11 +1390,11 @@ function boardCards(bins) {
                 ["Part", "Cut in order", "Blank (in)", "Offset (L, W)"],
                 ...b.cuts.map(({ x, y, o, ops }, n) => [
                   n + 1 + ". " + o.name,
-                  ops + (notes(o) === "—" ? "" : " · " + notes(o)),
+                  cutSequence(ops, o) + (notes(o) === "—" ? "" : " · " + notes(o)),
                   tape(o.l) + " × " + tape(o.w),
                   tape(x) + ", " + tape(y),
                 ]),
-              ]) +
+              ], 1) +
               "<p>" +
               (free.length
                 ? "Offcuts (in) · " +
@@ -1356,7 +1412,7 @@ function report() {
   let { bins, bad, store, cuts } = rows();
   popup(
     "Cut list · " + job.name,
-    '<div class=row><label>Kerf (in)<input style="width:86px;display:inline;margin-left:8px" value="' +
+    '<div class=row><label>Blade width (in)<input aria-label="Blade width (in)" title="Enter the width of wood removed by the saw blade, e.g. 1/8 or 0.125" style="width:86px;display:inline;margin-left:8px" value="' +
       job.k +
       '" onchange="setKerf(this)"></label><button class=border onclick="window.print()">Print</button><button class=primary onclick="csv()">Export CSV</button></div>' +
       (bad.length
@@ -1366,15 +1422,16 @@ function report() {
         : "") +
       "<h3>Shopping list</h3>" +
       table(store) +
-      "<p>Measurements rounded to the nearest 1/16″. Planning uses exact dimensions and includes hidden parts. Allow " +
+      "<p>Buy shows how many full boards or sheets you need. Minimum means the fewest possible under the current stock and blade width settings. Best found means a plan using fewer pieces may still exist.</p>" +
+      "<p>Blade width is the amount of wood removed by each saw cut. Enter a fraction (1/8) or decimal (0.125) in inches to recalculate the plan.</p><p>Measurements rounded to the nearest 1/16″. Planning uses exact dimensions and includes hidden parts. Allow " +
       tape(job.k) +
       "″ between blanks. Check actual stock and allow extra for defects and end trimming.</p>" +
       boardCards(bins) +
       "<h3>Finished parts · " +
       job.parts.length +
       "</h3>" +
-      table(cuts) +
-      "<p>Miters shorten the −Z edge for positive angles and +Z for negative angles. Notches are centered on +Z.</p>",
+      table(cuts, 3) +
+      "<p>The top of each blank represents −Z, shortened by positive angles. Negative angles shorten the bottom (+Z). Notches are centered on +Z.</p>",
     true,
   );
 }
@@ -1399,7 +1456,7 @@ function csv() {
   download(
     "\ufeff" +
       [
-        ["Kerf", job.k],
+        ["Blade width (in)", job.k],
         ...bad.map((o) => ["Excluded oversize", o.name]),
         ...store,
         [],
@@ -1426,7 +1483,7 @@ function csv() {
               fmt(x),
               fmt(y),
               idx + 1,
-              ops,
+              cutSequence(ops, o),
               o.l,
               o.w,
               notes(o),
@@ -1503,7 +1560,7 @@ $("upload").onchange = async (e) => {
   }
   e.target.value = "";
 };
-const STUDIO_VERSION = "5.2.1";
+const STUDIO_VERSION = "5.2.4";
 function help() {
   popup(
     "Studio controls",

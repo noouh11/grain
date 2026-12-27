@@ -1,4 +1,4 @@
-# Grain — browser woodworking studio
+# Grain – browser woodworking studio
 
 Go here to see the site (CTRL+Click to open in a new tab): [https://noouh11.github.io/grain](https://noouh11.github.io/grain/)
 
@@ -9,12 +9,12 @@ Go here to see the site (CTRL+Click to open in a new tab): [https://noouh11.gith
 - Drag to orbit, scroll to zoom, right-drag to pan. On touch, use two fingers to zoom or pan. F fits all visible parts. Select a board in 3D or from Scene.
 - V selects. G shows move handles. R shows rotation rings. Drag the colored controls, or type exact values in Properties. Y is up. X and Z locate the blank center. Position Y is the clearance between the lowest point of the part and the floor. Local X runs along the grain and local Z across it. Handle snapping uses the footer setting and 5-degree rotations. Hold Shift while rotating for 1-degree steps. Keyboard shortcuts work outside text fields.
 - D duplicates. Delete removes. Ctrl or Command + Z undoes and Shift + Ctrl or Command + Z redoes.
-- C opens the cut tools. Edit finished dimensions directly to trim symmetrically. Split a rectangular blank to keep both parts with saw kerf removed. Split before adding a centered edge notch. Positive miter angles shorten the local −Z edge. Negative angles shorten +Z.
+- C opens the cut tools. Edit finished dimensions directly to trim symmetrically. Split a rectangular blank to keep both parts with saw blade width removed. Split before adding a centered edge notch. Positive miter angles shorten the local −Z edge. Negative angles shorten +Z.
 - Cut list groups matching parts and estimates stock. Each board shows a numbered diagram, cut order, part offsets and offcuts. Follow the listed sequence for each piece. Thin boards are enlarged vertically in diagrams for legibility. Use the listed measurements. Print or export CSV.
 
 ## Scope
 
-The planner packs rectangular blanks into stock of the exact specified size and material, preserving grain direction. It allows the selected kerf between pieces. It does not optimize across different stock lengths or guarantee minimum waste. Hidden parts count. Oversize parts appear with a warning and are excluded from purchase totals. Allow extra for defects, trimming, and mistakes. Fasteners, finishes and structural checks are outside the estimate. The example is a modeling demonstration. Parts move independently and can overlap.
+The planner packs rectangular blanks into stock of the exact specified size and material, preserving grain direction. It allows the selected blade width between pieces. It does not optimize across different stock lengths or guarantee minimum waste. Hidden parts count. Oversize parts appear with a warning and are excluded from purchase totals. Allow extra for defects, trimming, and mistakes. Fasteners, finishes and structural checks are outside the estimate. The example is a modeling demonstration. Parts move independently and can overlap.
 
 ## Source
 
@@ -35,7 +35,7 @@ Edit app.js for the catalog, geometry and cut planner, style.css for the layout,
 - Click the tabs on either edge of the desktop workspace to slide the panels in or out. Cut board is in Properties above Dimensions. Press C to access it even when the panel is closed.
 - Undo and redo preserve the camera. Press F to reframe the project.
 - The planner compares multiple arrangements, prioritizing fewer stock pieces, then fewer cuts, then larger usable offcuts. It uses a bounded search for lumber and tries both rip-first and crosscut-first layouts for sheets. Minimum means that the stock count was proven for the chosen stock sizes, blade width, grain direction and rectangular blanks. Best found means that an even smaller purchase may be possible.
-- The diagram numbers correspond to the rows on each board. Offset is the distance along and across the original board to each part's starting corner. Each cutting instruction refers to the remaining rectangle at that offset. Unused dimensions exclude saw kerf.
+- The diagram numbers correspond to the rows on each board. Offset is the distance along and across the original board to each part's starting corner. Each cutting instruction refers to the remaining rectangle at that offset. Unused dimensions exclude saw blade width.
 
 
 ## Version 4

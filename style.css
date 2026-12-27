@@ -1024,3 +1024,73 @@ summary {
     width: 120px;
   }
 }
+
+.stockDiagram {
+  overflow-x: auto;
+  margin-bottom: 12px;
+}
+.stockDiagram svg {
+  display: block;
+  width: 100%;
+  min-width: 650px;
+}
+@media print {
+  .stockDiagram {
+    overflow: visible;
+  }
+  .stockDiagram svg {
+    min-width: 0;
+  }
+}
+
+/* Keep the cut list heading and its close button outside the scrolling body. */
+#modal.big[open] {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+}
+#modal.big > h2 {
+  flex: 0 0 auto;
+  margin: 0;
+  padding: 16px 24px;
+  border-bottom: 1px solid var(--line);
+}
+#modal.big > h2 .modalTitle {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+#modal.big > h2 button {
+  flex: 0 0 auto;
+}
+#modal.big > .modalBody {
+  min-height: 0;
+  overflow: auto;
+  padding: 18px 24px 24px;
+}
+@media (max-width: 620px) {
+  #modal.big > h2 {
+    padding: 12px 14px;
+  }
+  #modal.big > .modalBody {
+    padding: 12px 14px 14px;
+  }
+}
+@media print {
+  #modal.big[open] {
+    display: block;
+    overflow: visible;
+  }
+  #modal.big > h2 {
+    border: 0;
+  }
+  #modal.big > h2 .modalTitle {
+    white-space: normal;
+    overflow: visible;
+  }
+  #modal.big > .modalBody {
+    overflow: visible;
+  }
+}
