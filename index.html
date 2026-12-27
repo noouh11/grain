@@ -5,6 +5,16 @@
     content="width=device-width, initial-scale=1"
   /><title>Grain | Woodworking Studio</title
   ><link rel="stylesheet" href="style.css" />
+  <style>
+    #props .fold summary { margin-inline: -19px; padding-inline: 19px; }
+    #desktopNotice { width: min(430px, 92vw); padding: 24px; }
+    #desktopNotice::backdrop { background: #18202780; backdrop-filter: blur(4px); }
+    #desktopNotice svg { display: block; color: var(--accent); margin-bottom: 18px; }
+    #desktopNotice h2 { margin-bottom: 8px; }
+    #desktopNotice p { margin: 0 0 22px; font-size: 16px; }
+    #desktopNotice .actions { display: flex; gap: 10px; flex-wrap: wrap; }
+    #desktopNotice button { flex: 1 0 auto; min-height: 44px; }
+  </style>
   <header>
     <strong
       ><svg width="34" height="34" viewBox="0 0 36 36" fill="#ee681d">
@@ -187,5 +197,49 @@
   <script src="joints.js"></script>
   <script src="cuts.js"></script>
   <script src="mechanics.js"></script>
-  <script src="app.js"></script>
+  <dialog id="desktopNotice" aria-labelledby="noticeTitle" aria-describedby="noticeBody">
+    <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
+      <rect x="2" y="3" width="20" height="14" rx="2"/>
+      <path d="M12 17v4M8 21h8"/>
+    </svg>
+    <h2 id="noticeTitle">Mobile isn’t supported</h2>
+    <p id="noticeBody">Please use a web browser on a desktop PC to access Grain. You can continue here, but some tools may not work.</p>
+    <div class="actions">
+      <button type="button" class="border" id="leaveGrain">Exit site</button>
+      <button type="button" class="primary" id="enterGrain" autofocus>Continue to site</button>
+    </div>
+  </dialog>
+  <script>
+    (() => {
+      const notice = document.getElementById("desktopNotice");
+      const small = matchMedia("(max-width: 980px)");
+      let accepted = false;
+      let started = false;
+      function update() {
+        if (small.matches && !accepted) {
+          if (!notice.open) notice.showModal();
+          return;
+        }
+        if (notice.open) notice.close();
+        if (!started) {
+          started = true;
+          const script = document.createElement("script");
+          script.src = "app.js";
+          document.body.appendChild(script);
+        }
+      }
+      notice.addEventListener("cancel", event => event.preventDefault());
+      notice.addEventListener("keydown", event => event.stopPropagation());
+      document.getElementById("enterGrain").onclick = () => {
+        accepted = true;
+        update();
+      };
+      document.getElementById("leaveGrain").onclick = () => {
+        if (history.length > 1) history.back();
+        else location.replace("about:blank");
+      };
+      small.addEventListener("change", update);
+      update();
+    })();
+  </script>
 </html>

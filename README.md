@@ -1,15 +1,6 @@
 # Grain — browser woodworking studio
 
-Open index.html in a modern WebGL browser, or publish the files on GitHub Pages. There is no build step or API key. All dependencies are bundled.
-
-## GitHub Pages
-
-1. Extract the ZIP. Create a GitHub repository, for example grain. A public repository works on GitHub Free.
-2. Choose Add file → Upload files. Upload the extracted contents so index.html sits at the repository root. Commit to main.
-3. In Settings → Pages → Build and deployment, select Deploy from a branch. Choose main and / (root), then Save.
-4. After the deployment finishes, open Visit site in Pages settings. The usual address is https://YOUR-USERNAME.github.io/grain/ for a repository named grain.
-
-GitHub documentation — https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site
+Go here to see the site: [https://github.com/noouh11/grain](https://github.com/noouh11/grain)
 
 ## Start a build
 

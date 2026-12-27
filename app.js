@@ -88,7 +88,20 @@ function sample() {
     put(10, "Shelf slat 0" + (i + 3), 0, 8.375, i * 4, 47.75);
   return { name: "Workshop Bench", parts, k: 0.125, sel: parts[0].id };
 }
-let job = sample(),
+function blankProject() {
+  return { name: "Untitled project", parts: [], sel: null, k: 0.125 };
+}
+// Earlier releases autosaved the demo on first visit. Ignore only the
+// unchanged example, regardless of generated IDs and selection.
+function isDefaultBench(j) {
+  if (j.name !== "Workshop Bench" || j.parts.length !== 22) return false;
+  const template = sample();
+  return j.k === template.k && j.parts.every((part, i) =>
+    JSON.stringify({...part, id: null}) ===
+    JSON.stringify({...template.parts[i], id: null})
+  );
+}
+let job = blankProject(),
   past = [],
   future = [],
   category = 0,
@@ -96,7 +109,7 @@ let job = sample(),
   timer;
 try {
   let j = JSON.parse(localStorage.grain2);
-  if (valid(j)) job = j;
+  if (valid(j) && !isDefaultBench(j)) job = j;
 } catch {}
 const selected = () => job.parts.find((o) => o.id === job.sel);
 function toast(msg) {
@@ -838,11 +851,12 @@ function refresh() {
   build();
 }
 const modal = $("modal");
-function popup(title, html, wide = false) {
+function popup(title, html, wide = false, badge = "") {
   modal.className = wide ? "big" : "";
   modal.innerHTML =
     "<h2>" +
     esc(title) +
+    (badge ? '<span style="font-size:12px;font-weight:500;color:#565b60;background:#f2f3f4;padding:3px 8px;border-radius:6px">' + esc(badge) + '</span>' : "") +
     "<em></em>" +
     btn("Close", "x", "modal.close()") +
     "</h2>" +
@@ -1473,13 +1487,7 @@ function renameJob() {
 function resetJob(example) {
   modal.close();
   mode = "select";
-  change(
-    () =>
-      (job = example
-        ? sample()
-        : { name: "Untitled project", parts: [], sel: null, k: 0.125 }),
-    true,
-  );
+  change(() => (job = example ? sample() : blankProject()), true);
 }
 $("upload").onchange = async (e) => {
   let file = e.target.files[0];
@@ -1495,10 +1503,13 @@ $("upload").onchange = async (e) => {
   }
   e.target.value = "";
 };
+const STUDIO_VERSION = "5.2.1";
 function help() {
   popup(
     "Studio controls",
     "<p>For a miter, cross equal-thickness boards on the same plane, then select one and Ctrl-click the other. Choose the short or long end of each board. Alt-drag onto another board to stack instead. Shift-click toggles boards in Select mode. Shift-drag selects touched boards, including those behind others. Ctrl-click a second board to fit a joint. Hold Shift to bypass move and cut snapping.</p><p>Drag to orbit, right-drag to pan and scroll to zoom. On touch, use two fingers to zoom or pan.</p><p>Click a part, then use G to move or R to rotate. Drag a colored handle or enter exact coordinates. Y points up. X and Z locate the center of the blank. Y measures the bottom above the floor. In Move, drag a board directly onto a surface or drag empty space to orbit. Snapping applies to handles and uses 5° rotation steps. Hold Shift while rotating for 1° steps.</p><p>V selects. S scales length by dragging either orange end. D duplicates, C cuts, Delete removes, F fits the view. Ctrl / Cmd + Z undoes. Shift + Ctrl / Cmd + Z redoes.</p><p>Type inches as decimals or fractions like 3 1/2. Length follows local X, width Z, thickness Y. Change dimensions to trim a blank or use Split to keep both pieces.</p>",
+    false,
+    "v" + STUDIO_VERSION,
   );
 }
 window.addEventListener("keydown", (e) => {
